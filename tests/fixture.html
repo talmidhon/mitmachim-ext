@@ -1,0 +1,100 @@
+<!doctype html><html lang="he" dir="rtl" data-bs-theme="light"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>בדיקת נושאים בשליטה</title>
+<link rel="stylesheet" href="/artifacts/site.css"><link rel="stylesheet" href="/extension/content.css?v=075">
+<style>.fixture-rail{position:fixed;inset-inline-start:0;top:0;width:64px;height:100vh;z-index:1020}.fixture-rail .visible-open{display:none}.fixture-rail .nav-link{display:flex;justify-content:center}main{max-width:1000px;margin:30px auto;padding:24px}.fixture-topic{list-style:none;padding:20px 0}.fixture-profile .avatar{width:40px;height:40px;display:grid;place-items:center;background:#527b9e;color:white;border-radius:50%}.fixture-body{width:100%}ul{padding:0}@media(max-width:500px){main{margin:0;padding:12px}}</style>
+<nav component="sidebar/left" class="fixture-rail sidebar sidebar-left text-dark bg-light border-end d-none d-lg-flex flex-column"><ul id="main-nav" class="list-unstyled d-flex flex-column gap-2 w-100"><li class="nav-item mx-2"><a class="nav-link" href="/unread" title="לא נקראו"><i class="fa fa-inbox"></i></a></li></ul></nav>
+<nav component="bottombar" class="bottombar fixed-bottom d-lg-none bg-light"><div class="bottombar-nav-left"><ul class="list-unstyled d-flex gap-2 mb-0"></ul></div></nav>
+<div component="toaster/tray" class="alert-window fixed-bottom mb-5 mb-md-2 me-2 me-md-5 ms-auto" style="width:300px;z-index:1090"></div>
+<main id="content"><section id="native-unread-view"><h1 class="fs-3">נושאים שלא נקראו</h1><p class="text-muted small">תצוגת בדיקה · נתונים מדומים</p>
+<nav class="topic-list-header card card-header mb-3"><div component="category/controls" class="d-flex flex-wrap gap-2 align-items-center">
+<div component="category/dropdown" class="dropdown"><button class="btn btn-ghost btn-sm dropdown-toggle" data-bs-toggle="dropdown">כל הקטגוריות</button><div class="dropdown-menu p-1"><div component="category-selector-search"><input class="form-control form-control-sm" placeholder="הקלד כאן לחיפוש"></div><ul component="category/list" class="list-unstyled mb-0"><li data-cid="all"><a class="dropdown-item" href="#">כל הקטגוריות</a></li><li data-cid="999"><a class="dropdown-item" href="#">קטגוריה ללא נושאים</a></li><li data-cid="10"><a class="dropdown-item" href="#">מחשבים וטכנולוגיה</a></li></ul></div></div>
+<div component="category-selector" class="dropdown"><button class="btn btn-ghost btn-sm dropdown-toggle" data-bs-toggle="dropdown">סמן כנקרא</button><div class="dropdown-menu"><ul component="category/list" class="list-unstyled mb-0"><li data-cid="all"><button class="dropdown-item">הכל</button></li><li data-cid="10"><button class="dropdown-item">מחשבים וטכנולוגיה</button></li><li data-cid="20"><button class="dropdown-item">מדריכים</button></li></ul></div></div></div></nav>
+<ul component="category" class="list-unstyled"></ul></section></main><output id="result"></output>
+<script>
+const navigationRace=location.search.includes('navigation-race');const lateContext=location.search.includes('late-context');const preview=location.search.includes('preview');const memory={};const calls=[];const listeners=[],reads=[];let fail=false;
+const categories=[{cid:'10',name:'מחשבים וטכנולוגיה'},{cid:'20',name:'מדריכים'},{cid:'30',name:'תכנות'}];
+if(preview)Object.assign(memory,{'projects:7':[{id:'p1',name:'לימודים',createdAt:1},{id:'p2',name:'עבודה',createdAt:2}],'savedIndex:7':[{tid:'42',projectId:'p1',cid:'10',categoryName:'מחשבים וטכנולוגיה'},{tid:'43',projectId:'p1',cid:'20',categoryName:'מדריכים'}],'saved:7:42':{tid:'42',title:'עזרה בבחירת מחשב נייד ללימודים',projectId:'p1',cid:'10',categoryName:'מחשבים וטכנולוגיה'},'saved:7:43':{tid:'43',title:'מדריך התקנת תוכנות וגיבוי קבצים',projectId:'p1',cid:'20',categoryName:'מדריכים'},'skipIndex:7':['55','56'],'skip:7:55':{tid:'55',title:'עדכונים על גרסאות תוכנה',cid:'10',kind:'unfollow',at:Date.now()},'skip:7:56':{tid:'56',title:'חדשות חומרה וקניות',cid:'10',kind:'mute',until:Date.now()+86400000*30,at:Date.now()},'libraryImported:7':true});
+window.chrome={runtime:{sendMessage:async m=>{
+ calls.push(m);if(m.action==='readStatus')return {result:{items:[]}};if(m.action==='notify')return {result:{ok:false}};
+ if(m.action==='ui'){
+ if(m.operation==='dialog'){
+ const node=document.getElementById('mt-save-picker');node.hidden=false;const modal=document.createElement('div');modal.className='bootbox modal fade show';modal.style.display='block';modal.setAttribute('role','dialog');modal.innerHTML='<div class="modal-dialog modal-sm"><div class="modal-content"><div class="modal-header"><h5 class="modal-title"></h5><button type="button" class="btn-close"></button></div><div class="modal-body"></div></div></div>';modal.querySelector('h5').textContent=m.request.title;modal.querySelector('.modal-body').append(node);modal.querySelector('button').onclick=()=>{node.dispatchEvent(new Event('mt:dialog:hidden'));modal.remove()};document.body.append(modal);
+ }else if(m.operation==='closeDialog'){const node=document.getElementById('mt-save-picker');node?.dispatchEvent(new Event('mt:dialog:hidden'));node?.closest('.bootbox')?.remove();}
+ return {result:{ok:true}};
+ }if(fail&&m.action!=='context'&&m.action!=='devCheck')return {error:true};
+ if(m.action==='library'){try{return{result:await MTLibrary.dispatch(m.uid,m.operation,m.request)}}catch{return{error:true}}}
+ if(['read','unread'].includes(m.action))await MTLibrary.dispatch(m.uid,'observeRead',{items:[{tid:m.tid,unread:m.action==='unread'}]});
+ if(['unfollow','follow','cancelMute','unread'].includes(m.action)||(m.action==='read'&&!m.automatic))await MTLibrary.record(m.uid,m);
+ return{result:m.action==='context'?{uid:lateContext&&calls.filter(call=>call.action==='context').length===1?0:7,categories}:{ok:true}};
+}},storage:{local:{get:async input=>{const keys=Array.isArray(input)?input:[input];reads.push(keys);return Object.fromEntries(keys.map(key=>[key,structuredClone(memory[key])]))},set:async value=>{Object.assign(memory,structuredClone(value));listeners.forEach(fn=>fn(Object.fromEntries(Object.entries(value).map(([k,v])=>[k,{newValue:v}])),'local'))},remove:async key=>{delete memory[key]}},onChanged:{addListener:fn=>listeners.push(fn)}}};
+function addTopic(tid,title,cid){const row=document.createElement('li');row.className='fixture-topic unread border-bottom';row.setAttribute('component','category/topic');row.dataset.tid=tid;row.dataset.cid=cid;row.innerHTML='<div class="fixture-body d-flex col-12 gap-2 align-items-start"><div class="fixture-profile flex-shrink-0 position-relative"><a class="avatar-tooltip"><span component="avatar/icon" class="avatar">א</span></a><div class="checkbox position-absolute top-100 start-50 translate-middle-x pt-2 m-0 d-none d-lg-flex"><i component="topic/select" class="fa fa-square-o"></i></div></div><div class="flex-grow-1 position-relative d-flex flex-wrap gap-1"><h3 component="topic/header" class="fs-5 me-4 me-lg-0 w-100 m-0"><a href="#"></a></h3><span component="topic/labels" class="d-flex flex-wrap gap-1 w-100 align-items-center"><a component="topic/category" class="badge bg-transparent text-muted fw-normal"></a><a class="badge bg-transparent text-muted fw-normal timeago">לפני 8 דקות</a></span><div class="checkbox position-absolute top-0 end-0 m-0 d-flex d-lg-none"><i component="topic/select" class="fa fa-square-o"></i></div></div></div>';row.querySelector('h3 a').textContent=title;row.querySelector('[component="topic/category"]').textContent=categories.find(c=>c.cid===cid)?.name;document.querySelector('[component="category"]').append(row)}
+addTopic('42','עזרה בבחירת מחשב נייד ללימודים','10');addTopic('43','מדריך התקנת תוכנות וגיבוי קבצים','20');addTopic('44','פיתוח אוטומציות וכלים חדשים','30');
+let lastSelect;
+document.querySelector('[component="category"]').addEventListener('click',event=>{const select=event.target.closest('[component="topic/select"]');if(select){const row=select.closest('[data-tid]');row.classList.toggle('selected');lastSelect=row}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-bs-toggle="dropdown"]');if(b){const m=b.parentElement.querySelector('.dropdown-menu');m.classList.toggle('show');b.setAttribute('aria-expanded',String(m.classList.contains('show')))}});
+document.addEventListener('click',event=>{const link=event.target.closest('a[href^="/#mt-"]');if(!link||event.defaultPrevented)return;event.preventDefault();if(navigationRace)document.documentElement.dataset.mtPageLoading='true';history.pushState({url:link.getAttribute('href')},'',link.getAttribute('href'));window.dispatchEvent(new PopStateEvent('popstate'));if(navigationRace)setTimeout(()=>{document.getElementById('content').replaceChildren(Object.assign(document.createElement('article'),{textContent:'תוכן מקורי שהגיע באיחור'}));delete document.documentElement.dataset.mtPageLoading;document.dispatchEvent(new Event('mt:page:ready'));},350);});
+</script><script src="/extension/i18n.js?v=075"></script><script src="/extension/model.js?v=075"></script><script src="/extension/library.js?v=075"></script><script src="/extension/feedback.js?v=075"></script><script src="/extension/categories.js?v=075"></script><script src="/extension/screen.js?v=075"></script><script src="/extension/workspace.js?v=075"></script><script>
+if(lateContext){const rail=document.querySelector('[component="sidebar/left"]');rail.remove();setTimeout(()=>document.body.prepend(rail),400);}
+if(location.search.includes('plain'))document.querySelector('#native-unread-view').replaceWith(Object.assign(document.createElement('article'),{textContent:'עמוד פורום ללא רשימת נושאים'}));
+const nativeHomes=new Map([...document.querySelectorAll('[component="topic/select"]')].map(node=>[node,node.parentElement]));
+const nativeOffsets=new Map([...document.querySelectorAll('.fixture-profile [component="topic/select"]')].filter(node=>node.getClientRects().length).map(node=>[node,node.getBoundingClientRect().top-node.closest('.fixture-profile').getBoundingClientRect().top]));
+</script><script src="/extension/content.js?v=075"></script>
+<script>
+const wait=ms=>new Promise(r=>setTimeout(r,ms));const check=(v,m)=>{if(!v)throw Error(m)};const byText=(root,text)=>[...root.querySelectorAll('button')].find(b=>b.textContent===text);const click=async b=>{check(b,'missing action');b.click();await wait(220)};
+setTimeout(async()=>{
+if(navigationRace){await click(document.querySelector('[component="sidebar/left"] [data-mt-mode="projects"]'));await wait(350);document.getElementById('result').textContent=document.querySelector('#mt-workspace')?'PASS: one click survives native page completion':'FAIL: native page completion removed view; second click required';return;}
+if(preview)return;
+try{
+check(document.querySelectorAll('.mt-tools').length===3,'missing tools');
+check(document.querySelector('.fixture-profile .checkbox > [component="topic/select"]'),'native checkbox moved');
+check(!document.querySelector('.mt-topic-heading-layout'),'native layout overwritten');
+check(document.querySelector('[component="topic/labels"]').firstElementChild.classList.contains('mt-tools'),'actions not first in metadata row');
+check(document.querySelector('.mt-tools').nextElementSibling.matches('[component="topic/category"]'),'category not immediately after actions');
+check([...nativeHomes].every(([node,parent])=>node.parentElement===parent),'native selection node reparented');
+check([...nativeOffsets].every(([node,offset])=>Math.abs(node.getBoundingClientRect().top-node.closest('.fixture-profile').getBoundingClientRect().top-offset)<1),'native selection shifted');
+check(document.querySelector('#mt-toolbar').parentElement.matches('[component="category/controls"]'),'toolbar outside native controls');
+check(![...document.querySelectorAll('.mt-bulk button')].some(b=>b.textContent===MT.t('read')),'duplicate bulk read action');
+check(document.querySelector('[component="sidebar/left"] .mt-rail-item'),'native rail not extended');
+check(![...document.querySelectorAll('#mt-toolbar > button')].some(button=>[MT.t('projects'),MT.t('skipped')].includes(button.textContent)),'toolbar management duplicate');
+check(getComputedStyle(document.querySelector('.mt-read')).backgroundColor==='rgba(0, 0, 0, 0)','read looks selected');
+check(![...document.querySelectorAll('.mt-menu button')].some(b=>b.textContent===MT.t('cancel')),'redundant cancel');
+check(!reads.flat().some(k=>k==='history:7'),'history loaded at startup');
+const filter=document.querySelector('[component="category/dropdown"]');check(getComputedStyle(filter.querySelector('[data-cid="999"]')).display==='none','extra category');
+const select=document.querySelector('.fixture-profile [component="topic/select"]');await click(select);check(select.getAttribute('aria-checked')==='true','selection not updated');check(!document.querySelector('.mt-bulk').hidden,'bulk actions hidden');
+await click(document.querySelector('[data-tid="42"] .mt-save'));
+let form=document.querySelector('.modal-body form');form.querySelector('input').value='לימודים';form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await wait(250);
+check(memory['saved:7:42']?.projectId,'project not saved');check(!document.querySelector('.bootbox'),'native save dialog not closed');check(document.querySelector('[data-tid="42"]'),'saving removed unread');check(!calls.some(c=>c.action==='read'),'saving marked read');
+await click(document.querySelector('[data-tid="43"] .mt-save'));await click(byText(document.querySelector('.mt-project-choices'),'לימודים'));
+await click(document.querySelector('[component="sidebar/left"] [data-mt-mode="projects"]'));await click(document.querySelector('#mt-workspace .list-group-item'));
+check(document.querySelectorAll('.mt-topic-row').length===2,'project topics not rendered');
+check([...document.querySelectorAll('.mt-topic-row')].every(row=>row.classList.contains('unread')),'native unread state missing from saved rows');
+check([...document.querySelectorAll('.mt-topic-row a')].every(a=>/^\/topic\/\d+$/.test(a.getAttribute('href'))),'domain in topic link');
+check(document.querySelector('#content > #mt-workspace'),'workspace is not in native content outlet');
+check(!document.querySelector('#mt-side'),'floating sidebar remains');
+check(!document.querySelector('#mt-workspace #mt-toolbar'),'base toolbar copied into workspace');
+check(!document.querySelector('#native-unread-view'),'original list not parked');
+check(location.pathname==='/' && !location.href.includes('/unread'),'workspace still depends on unread URL');
+check(document.querySelectorAll('#mt-workspace [component="topic/select"]').length===2,'project selection missing');
+await click(document.querySelector('#mt-workspace [data-tid="42"] [component="topic/select"]'));
+check(!document.querySelector('[data-mt-project-markread] [data-cid="selected"] button').disabled,'selected scope disabled');
+await click(document.querySelector('[data-mt-project-markread] [data-cid="selected"] button'));
+check(calls.some(call=>call.action==='read'&&call.tid==='42')&&!calls.some(call=>call.action==='read'&&call.tid==='43'),'selected project read escaped selection');
+check(!document.querySelector('#mt-workspace [data-tid="42"]').classList.contains('unread')&&document.querySelector('#mt-workspace [data-tid="43"]').classList.contains('unread'),'confirmed read state did not update');
+
+const stableRow=document.querySelector('.mt-topic-row');document.querySelector('[data-mt-select="'+MT.t('category')+'"] [data-mt-option="10"]').click();check(stableRow.isConnected,'filter emptied the current list before replacement was ready');await wait(220);check(document.querySelectorAll('.mt-topic-row').length===1,'project category filter failed');
+await click(document.querySelector('[data-mt-project-markread] [data-cid="all"] button'));check(calls.some(call=>call.action==='read'&&call.tid==='42')&&!calls.some(call=>call.action==='read'&&call.tid==='43'),'project read ignored category');check(memory['saved:7:42'],'read removed saved topic');
+const beforeCategory=calls.filter(call=>call.action==='read').length;await click(document.querySelector('[data-mt-project-markread] [data-cid="20"] button'));check(calls.filter(call=>call.action==='read').length===beforeCategory+1&&calls.filter(call=>call.action==='read').at(-1).tid==='43','explicit category scope escaped project category');
+check(![...document.querySelectorAll('#mt-workspace button')].some(b=>b.textContent===MT.t('backUnread')),'extra back button');check(!document.querySelector('#mt-workspace form'),'permanent rename form');check(!document.querySelector('#mt-workspace').textContent.includes(MT.t('projectReadHelp',{count:1})),'extra project explanation');history.go(-2);await wait(250);check(document.querySelectorAll('#mt-toolbar').length===1,'base toolbar duplicated after return');
+const projectSelect=document.querySelector('#mt-toolbar [data-mt-select]');projectSelect.querySelector('[data-mt-option="'+memory['projects:7'][0].id+'"]').click();await wait(200);
+check(document.querySelector('[data-tid="44"]').hasAttribute('data-mt-project-hidden'),'project filter failed');
+document.querySelector('[component="category-selector"] [data-cid="all"] button').click();await wait(250);check(!document.querySelector('[data-tid="43"]')&&document.querySelector('[data-tid="44"]'),'native mark-all escaped project scope');
+projectSelect.querySelector('[data-mt-option=""]').click();await wait(100);
+fail=true;await click(document.querySelector('[data-tid="44"] .mt-read'));check(document.querySelector('[data-tid="44"]'),'failed read removed row');fail=false;
+await click(byText(document.querySelector('[data-tid="44"] .mt-menu'),MT.t('month')));await wait(400);check(!document.querySelector('[data-tid="44"]'),'mute not applied');
+await click(document.querySelector('[component="sidebar/left"] [data-mt-mode="skipped"]'));const skipped=[...document.querySelectorAll('.mt-topic-row')].find(x=>x.querySelector('a').getAttribute('href')==='/topic/44');await click(byText(skipped,MT.t('cancel')));check(!memory['muted:7']['44'],'mute not canceled');
+check(document.querySelector('[component="toaster/tray"] [component="toaster/toast"]'),'native feedback tray unused');
+check(!document.getElementById('mt-notice'),'custom feedback overlay remains');
+check(calls.filter(c=>c.action==='context').length<=(lateContext?5:4),'repeated context scans: '+calls.filter(c=>c.action==='context').length);
+document.getElementById('result').textContent='PASS: metadata actions/category/time order, original selection, full native-content views, history return, native dialog, project save/filter/read, scoped mark-all, muted state, cold-start reads';
+}catch(error){document.getElementById('result').textContent='FAIL: '+error.message}
+},700);
+</script></html>

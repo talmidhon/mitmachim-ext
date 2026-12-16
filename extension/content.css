@@ -1,0 +1,2 @@
+/* No look of its own: elements use the forum's classes. This rule only hides filtered-out categories. */
+[data-mt-category-filter] [component="category/list"] [data-cid]:not([data-mt-allowed]) { display:none !important; }
