@@ -10,7 +10,7 @@ globalThis.MTLibrary = (() => {
   const get = async key => (await storage().get(key))[key];
   // Hard ceiling for each list, far above normal use, so storage never fills up.
   const CAP = 5000, KEEP = [0, 50, 100, 500, CAP];
-  const DEFAULTS = {keepRead:100, keepIgnored:CAP, keepMuted:CAP, showSkipped:true, showProjects:true, details:'never', lastReply:'off', readCheck:true};
+  const DEFAULTS = {keepRead:100, keepIgnored:CAP, keepMuted:CAP, showSkipped:true, showProjects:true, markOnOpen:true, details:'never', lastReply:'off', readCheck:true};
   const DETAILS = ['always','hour','day','never','none'], LAST_REPLY = ['off','day','hour','always'], META_CAP = 2000;
   const settings = async uid => ({...DEFAULTS, ...await get(`settings:${uid}`)});
   const typeOf = kind => kind === 'mute' ? 'muted' : ['ignore','unfollow'].includes(kind) ? 'ignored' : 'read';
@@ -126,7 +126,7 @@ globalThis.MTLibrary = (() => {
       if (operation === 'saveSettings') {
         const next = await settings(uid);
         for (const name of ['keepRead','keepIgnored','keepMuted']) if (KEEP.includes(Number(request[name]))) next[name] = Number(request[name]);
-        for (const name of ['showSkipped','showProjects']) if (typeof request[name] === 'boolean') next[name] = request[name];
+        for (const name of ['showSkipped','showProjects','markOnOpen']) if (typeof request[name] === 'boolean') next[name] = request[name];
         if (DETAILS.includes(request.details)) next.details = request.details;
         if (LAST_REPLY.includes(request.lastReply)) next.lastReply = request.lastReply;
         if (typeof request.readCheck === 'boolean') next.readCheck = request.readCheck;

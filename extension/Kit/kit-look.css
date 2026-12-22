@@ -1,0 +1,33 @@
+/* נוצר מ-design.json שבערכה. לא עורכים כאן. */
+:root {
+  color-scheme: light dark;
+  --kit-success: #176B35;
+  --kit-action: #005A9E;
+  --kit-attention: #8A4500;
+  --kit-error: #B42318;
+  --kit-unknown: #5B5B5B;
+  --kit-github: #818B98;
+  --kit-forum: #69B6DB;
+  --kit-text: #1B1B1B;
+  --kit-quiet: #5F6368;
+  --kit-back: #FFFFFF;
+  --kit-hover: #F1F3F5;
+  --kit-line: #E6E8EA;
+  --kit-accent: #0B6BCB;
+  --kit-soft: #E8F3FC;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --kit-success: #73D99B;
+  --kit-action: #75BFFF;
+  --kit-attention: #FFC078;
+  --kit-error: #FF9999;
+  --kit-unknown: #B8B8B8;
+  --kit-github: #656C76;
+  --kit-text: #F3F3F3;
+  --kit-quiet: #A8ADB3;
+  --kit-back: #202124;
+  --kit-hover: #2F3135;
+  --kit-line: #3A3C40;
+  --kit-accent: #69B6DB;
+  --kit-soft: #1D3442;
+} }

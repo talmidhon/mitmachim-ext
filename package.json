@@ -1,1 +1,1 @@
-{"name":"mitmachim-topic-controls","version": "0.9.0","private":true,"scripts":{"dev":"node scripts/watch.cjs","test":"node --test tests/*.test.cjs","package":"node scripts/package.cjs"}}
+{"name":"mitmachim-topic-controls","version": "0.9.1","private":true,"scripts":{"texts":"node tools/Build-Texts.cjs","dev":"node scripts/watch.cjs","test":"node --test tests/*.test.cjs","package":"node scripts/package.cjs"}}

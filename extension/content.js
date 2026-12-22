@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const t=MT.t.bind(MT), rowSelector='[component="category/topic"][data-tid]';
-  let nativeConnected=false, observedReadSignature='';
+  let updateAsked=false, nativeConnected=false, observedReadSignature='';
   let uid=0, rules={}, running=false, queued=false, needsContext=true, route=location.href, checkedAt=0, job=null, readinessRetries=0;
   const attempted=new Map();
   const unread=()=>/^\/unread(?:\/|$)/.test(location.pathname);
@@ -103,6 +103,10 @@
       const signature=uid+JSON.stringify(snapshot);
       if(snapshot.length && signature!==observedReadSignature){observedReadSignature=signature;await api('observeRead',{items:snapshot.slice(-50)});}
 
+      if(!updateAsked){
+        updateAsked=true;
+        rpc('update',undefined,{language:MT.language,announce:true}).then(({offer,announce})=>{if(announce)notify(t('updateToast',{version:offer.version}));}).catch(()=>{});
+      }
       await workspace.mountToolbar();
       if(await workspace.syncRoute())return;
       rows().forEach(row=>tools(row));

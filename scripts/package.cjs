@@ -6,6 +6,8 @@ const zlib = require('node:zlib');
 
 const root = path.resolve(__dirname, '..');
 const source = path.join(root, 'extension');
+const texts = require('../tools/Build-Texts.cjs');
+const kit = JSON.parse(fs.readFileSync(path.join(root, 'kit.json'), 'utf8'));
 const ICON_SIZES = ['16', '32', '48', '128'];
 
 const CRC_TABLE = Array.from({length: 256}, (_, n) => {
@@ -19,9 +21,11 @@ function crc32(buffer) {
   return (c ^ 0xffffffff) >>> 0;
 }
 
+// Source files that the browser does not load; the texts are already in texts.js.
+const SOURCES = ['icons/src', 'lang', 'Kit/lang'];
 function listFiles(dir, prefix = '') {
   return fs.readdirSync(dir, {withFileTypes: true})
-    .filter(entry => !entry.name.startsWith('.') && prefix + entry.name !== 'icons/src')
+    .filter(entry => !entry.name.startsWith('.') && !SOURCES.includes(prefix + entry.name))
     .sort((a, b) => a.name.localeCompare(b.name))
     .flatMap(entry => entry.isDirectory()
       ? listFiles(path.join(dir, entry.name), prefix + entry.name + '/')
@@ -38,6 +42,7 @@ function releaseEntries() {
     if (!icon || !fs.existsSync(path.join(source, icon))) problems.push(`missing ${size}px icon`);
   }
   if (manifest.description && [...manifest.description].length > 132) problems.push('description longer than 132 characters');
+  if (!texts.current()) problems.push('texts.js is out of date, run npm run texts');
   if (problems.length) throw new Error('Manifest is not ready: ' + problems.join(', '));
   const entries = listFiles(source).map(name => {
     let data = fs.readFileSync(path.join(source, name));
@@ -78,7 +83,7 @@ function zip(entries) {
 function build(outDir = path.join(root, 'artifacts')) {
   const {version, entries} = releaseEntries();
   fs.mkdirSync(outDir, {recursive: true});
-  const file = path.join(outDir, `mitmachim-top-${version}.zip`);
+  const file = path.join(outDir, kit.file);
   fs.writeFileSync(file, zip(entries));
   return {file, version, names: entries.map(entry => entry.name)};
 }

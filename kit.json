@@ -1,0 +1,9 @@
+{
+  "name": "MitmachimTop",
+  "repository": "talmidhon/mitmachim-ext",
+  "file": "mitmachim-ext.zip",
+  "type": "extension",
+  "target": "extension/Kit",
+  "hebrewInCode": 0,
+  "replace": []
+}

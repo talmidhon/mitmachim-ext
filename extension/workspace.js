@@ -1,6 +1,6 @@
 globalThis.MTWorkspace = options => {
   const {button,notify,api,ui,t,native} = options;
-  const state = {uid:0,mode:'',projectId:'',cids:[],type:'',offset:0,projects:null,settings:{showSkipped:true,showProjects:true},version:0};
+  const state = {uid:0,mode:'',projectId:'',cids:[],type:'',offset:0,projects:null,settings:{showSkipped:true,showProjects:true,markOnOpen:true},version:0};
   let selectorSequence=0,navMarkup;
   const fragment=html=>{const node=document.createElement('template');node.innerHTML=html;return node.content;};
   const hydrate=()=>native('hydrate',{id:'mt-workspace'});
@@ -10,7 +10,7 @@ globalThis.MTWorkspace = options => {
     for(const item of unknown)readChecks.set(item.tid,Date.now());while(readChecks.size>100)readChecks.delete(readChecks.keys().next().value);
     if(state.settings.readCheck!==false)options.readStatus?.(unknown.slice(0,30)).catch(()=>{});
   }
-  let panel,body,headerControls,headerEnd,toolbar,picker,bulk,activeNav=new Set(),navOrigin='';
+  let panel,body,bar,headerControls,headerEnd,toolbar,picker,bulk,activeNav=new Set(),navOrigin='';
   let navHosts=[];const navObserver=new MutationObserver(()=>{if(panel?.isConnected)syncRail();});
   const screen=MTScreen({ui,onRoute:()=>syncRoute().catch(()=>notify(t('error'),true))});
   const element = (tag, className, text) => { const node=document.createElement(tag); if(className)node.className=className; if(text!==undefined)node.textContent=text; return node; };
@@ -71,7 +71,7 @@ globalThis.MTWorkspace = options => {
     panel.replaceChildren();panel.setAttribute('aria-label',t(mode));
     const column=element('div','col-12');
     const {html}=await native('render',{part:'bar'});const header=fragment(html).firstElementChild;if(!header)throw Error('missing-native-toolbar');
-    header.querySelector('#new-topics-alert')?.remove();header.classList.toggle('d-none',mode==='manage');headerControls=header.querySelector('[component="category/controls"]');headerEnd=header.querySelector('.topic-list-header .card-header')?.lastElementChild;
+    header.querySelector('#new-topics-alert')?.remove();header.classList.add('d-none');bar=header;headerControls=header.querySelector('[component="category/controls"]');headerEnd=header.querySelector('.topic-list-header .card-header')?.lastElementChild;
     if(!headerControls || !headerEnd)throw Error('missing-native-controls');
     body=element('div','mt-page-body');column.append(header,body);panel.append(column);syncRail();
   }
@@ -96,25 +96,32 @@ globalThis.MTWorkspace = options => {
     state.mode=mode;state.projectId=projectId;state.cids=[];state.type='';state.offset=0;state.version++;
     try{await pageShell(mode);await render();return true;}catch(error){if(screen.mode()!==mode)return false;throw error;}
   }
+  // A quiet picture instead of an empty list. The filters are shown only when there is something to filter.
+  function emptyState(icon,title,hint) {
+    const node=element('div','mt-empty text-center'),glyph=element('i',`${icon} text-muted`);glyph.setAttribute('aria-hidden','true');
+    node.append(glyph,element('p','fw-semibold mb-0',title));if(hint)node.append(element('p','text-muted text-sm mb-0',hint));return node;
+  }
   async function render() {
     if(!body)return;
     const version=++state.version,previous=body,target=element('div','mt-page-body');
-    const pageControls=headerControls.cloneNode(false),pageEnd=headerEnd.cloneNode(false);let commitControls=false;
+    const pageControls=headerControls.cloneNode(false),pageEnd=headerEnd.cloneNode(false);let commitControls=false,hideBar=state.mode==='manage';
     try {
       if(state.mode==='manage') {
         const form=await settingsForm();if(version!==state.version)return;target.replaceChildren(form);return;
       }
       if(state.mode==='skipped') {
         const [categories,page]=await Promise.all([api('skippedCategories'),api('skippedPage',{cids:state.cids,type:state.type,offset:state.offset,limit:20})]);
+        const filtered=!!(state.type || state.cids.length);
+        if(!page.total && !filtered){hideBar=commitControls=true;target.replaceChildren(emptyState('fa-regular fa-eye-slash',t('noSkipped'),t('noSkippedHint')));return;}
         const types=[['',t('typeAll'),'fa-filter'],['ignored',t('typeIgnored'),'fa-bell-slash'],['muted',t('typeMuted'),'fa-clock'],['read',t('typeRead'),'fa-envelope-open']];
         pageControls.replaceChildren(await select(t('typeFilter'),types,state.type,value=>{state.type=value;state.offset=0;return render();}),await categoryFilter(categories.items));pageEnd.replaceChildren();commitControls=true; if(version!==state.version)return;
         if(!page.items.length && page.total){state.offset=Math.floor((page.total-1)/page.limit)*page.limit;return render();}
         target.replaceChildren();
-        if(!page.items.length)target.append(element('p','text-muted',t('noSkipped')));
+        if(!page.items.length){target.append(emptyState('fa-solid fa-filter',t('noMatch')));return;}
         const {list:topics,unavailable}=await nativeTopics(page.items);if(version!==state.version)return;target.append(topics);if(unavailable.length)target.append(element('div','alert alert-warning',t('topicsUnavailable',{count:unavailable.length})));
         for(const item of page.items){
           const row=topics.querySelector(`[data-tid="${item.tid}"]`);if(!row)continue;
-          row.querySelector('[component="topic/labels"]')?.append(element('span','text-muted text-xs',t('event_'+item.kind)+(item.until?` · ${new Date(item.until).toLocaleDateString('he')}`:'')));
+          row.querySelector('[component="topic/labels"]')?.append(element('span','text-muted text-xs',t('event_'+item.kind)+(item.until?` · ${new Date(item.until).toLocaleDateString(MT.locale)}`:'')));
           const action=['unfollow','ignore'].includes(item.kind)?'follow':item.kind==='mute' && item.until>Date.now()?'cancelMute':item.kind==='read'?'unread':null;
           if(action)row.querySelector('.mt-tools')?.append(nativeButton(t(action==='follow'?'follow':action==='unread'?'markUnread':'cancel'),action==='follow'?'fa-bell':action==='unread'?'fa-envelope':'fa-volume-up',async()=>{await options.mutate(action,item);notify(t(action==='unread'?'unreadDone':action==='follow'?'followed':'canceled'));await render();},true));
         }
@@ -144,12 +151,12 @@ globalThis.MTWorkspace = options => {
         const ids=cid==='selected'?selectedIds():(await api('projectIds',{projectId,cids:cid==='all'?state.cids:[cid]})).ids;
         await options.run('read',ids.map(tid=>({tid})));if(panel)await render();
       },true);readMenu.dataset.mtProjectMarkread='';pageControls.append(readMenu);
-      if(!page.items.length)target.append(element('p','text-muted',t('noSaved')));
+      if(!page.items.length){target.append(state.cids.length?emptyState('fa-solid fa-filter',t('noMatch')):emptyState('fa-regular fa-folder-open',t('noSaved'),t('noSavedHint')));return;}
       const {list:topics,unavailable}=await nativeTopics(page.items);if(version!==state.version)return;target.append(topics);if(unavailable.length)target.append(element('div','alert alert-warning',t('topicsUnavailable',{count:unavailable.length})));
       for(const item of page.items){const row=topics.querySelector(`[data-tid="${item.tid}"]`);row?.querySelector('.mt-tools')?.append(nativeButton(t('removeSaved'),'fa-times',async()=>{await api('removeSaved',{tid:item.tid});await render();},true));}
       resolveRead(page.items);await pager(target,page);
     } catch { if(version===state.version)target.replaceChildren(button(t('retry'),render),element('p','text-danger',t('error'))); }
-    finally{if(version===state.version && previous===body && previous.isConnected){previous.replaceWith(target);body=target;if(commitControls){headerControls.replaceChildren(...pageControls.childNodes);headerEnd.replaceChildren(...pageEnd.childNodes);}await hydrate();projectSelectionChanged();}}
+    finally{if(version===state.version && previous===body && previous.isConnected){previous.replaceWith(target);body=target;bar.classList.toggle('d-none',hideBar);if(commitControls){headerControls.replaceChildren(...pageControls.childNodes);headerEnd.replaceChildren(...pageEnd.childNodes);}await hydrate();projectSelectionChanged();}}
   }
   function projectSelectionChanged(){
     if(!panel)return;const count=panel.querySelectorAll('.mt-topic-row.selected').length;
@@ -171,13 +178,18 @@ globalThis.MTWorkspace = options => {
     const token={};picker=token;const account=state.uid;
     try{
       const list=await projects();let project;
-      const choice=list.length?await native('pickProject',{title:t('saveCount',{count:topics.length}),label:t('selectProject'),items:list.map(item=>({id:item.id,name:item.name,icon:'fa-folder-open-o'})),createLabel:t('newProject')}):{create:true};
+      const anchor=lastSave?.isConnected?lastSave:null;lastSave=null;
+      const choice=anchor?await projectMenu(anchor,list):list.length?await native('pickProject',{title:t('saveCount',{count:topics.length}),label:t('selectProject'),items:list.map(item=>({id:item.id,name:item.name,icon:'fa-folder-open-o'})),createLabel:t('newProject')}):{create:true};
       if(choice.canceled || picker!==token)return;
-      if(choice.create){const {value}=await native('prompt',{title:t('newProject')});if(value===null)return;if(account!==state.uid)throw Error('account-changed');({project}=await api('createProject',{name:value}));state.projects=null;}
-      else project=list.find(item=>item.id===choice.projectId);
+      if(typeof choice.create==='string'){({project}=await api('createProject',{name:choice.create}));state.projects=null;}
+      else if(choice.create){const {value}=await native('prompt',{title:t('newProject')});if(value===null)return;if(account!==state.uid)throw Error('account-changed');({project}=await api('createProject',{name:value}));state.projects=null;}
+      else project=choice.project||list.find(item=>item.id===choice.projectId);
       if(!project)return;
       for(let offset=0;offset<topics.length;offset+=100){if(account!==state.uid)throw Error('account-changed');const result=await api('saveTopics',{projectId:project.id,topics:topics.slice(offset,offset+100)});if(result.full){notify(t('savedFull',{limit:result.limit}),true);return;}}
-      notify(t('savedProject',{name:project.name}));if(state.mode==='projects' && body)await render();
+      notify(t('savedProject',{name:project.name}));
+      if(state.settings.markOnOpen)await options.run('read',topics);
+      if(state.mode==='projects' && body)await render();
+      if(state.projects===null)refreshProjects().catch(()=>{});
     }catch{notify(t('error'),true);}finally{if(picker===token)picker=null;}
   }
   function syncNativeReadProjects() {
@@ -206,6 +218,52 @@ globalThis.MTWorkspace = options => {
     if(changes.some(change=>change.target.closest?.('.markread [component="category-selector"]')))syncNativeReadProjects();
   }).observe(document.body,{childList:true,subtree:true});
   document.addEventListener('input',event=>{if(event.target.closest('.markread [component="category-selector"]'))syncNativeReadProjects();});
+  // The save button opens a small menu right under it: pick a project (or type a new name) in one click.
+  let menuNode=null,lastSave=null;
+  function closeMenu(){menuNode?.remove();menuNode=null;}
+  function projectMenu(anchor,list) {
+    closeMenu();
+    return new Promise(resolve=>{
+      const menu=element('div','dropdown-menu show p-1');menu.id='mt-project-menu';menu.setAttribute('role','menu');
+      menu.style.cssText='position:fixed;z-index:2000;max-width:calc(100vw - 8px);';
+      const search=element('input','form-control mb-1');search.type='search';search.maxLength=80;search.placeholder=t('searchProject');search.setAttribute('aria-label',t('searchProject'));search.autocomplete='off';
+      const items=element('div','');items.style.cssText='max-height:50vh;overflow-y:auto;';
+      menu.append(search,items);
+      const finish=value=>{if(menuNode===menu)closeMenu();resolve(value);};
+      menu.finish=finish;
+      const add=(label,run,className='',icon='')=>{
+        const item=element('button','dropdown-item rounded-1 text-truncate '+className);item.type='button';item.setAttribute('role','menuitem');item.title=label;
+        if(icon){const glyph=element('i',`fa-solid fa-fw ${icon}`);glyph.setAttribute('aria-hidden','true');item.append(glyph);}
+        item.append(document.createTextNode(label));item.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();run();});items.append(item);
+      };
+      let fill=()=>{
+        items.replaceChildren();const text=search.value.trim(),needle=text.toLocaleLowerCase();
+        for(const project of list)if(project.name.toLocaleLowerCase().includes(needle))add(project.name,()=>finish({project}),'','fa-folder');
+        if(text && !list.some(project=>project.name.toLocaleLowerCase()===needle))add(t('createNamed',{name:text}),()=>finish({create:text}),'fw-semibold','fa-plus');
+        if(!items.children.length)items.append(element('div','dropdown-item-text text-muted',t('noProjects')));
+      };
+      // The first match is always highlighted while typing; Enter picks the highlighted one.
+      let current=0;
+      const mark=index=>{const all=[...items.querySelectorAll('button')];if(!all.length)return;current=Math.max(0,Math.min(all.length-1,index));all.forEach((node,i)=>node.classList.toggle('active',i===current));all[current].scrollIntoView({block:'nearest'});};
+      const base=fill;fill=()=>{base();mark(0);for(const [i,node] of [...items.querySelectorAll('button')].entries())node.addEventListener('mousemove',()=>{if(current!==i)mark(i);});};
+      search.addEventListener('input',fill);
+      search.addEventListener('keydown',event=>{
+        if(event.key==='Enter'){event.preventDefault();items.querySelectorAll('button')[current]?.click();}
+        else if(event.key==='ArrowDown'){event.preventDefault();mark(current+1);}
+        else if(event.key==='ArrowUp'){event.preventDefault();mark(current-1);}
+      });
+      fill();document.body.append(menu);menuNode=menu;
+      const rect=anchor.getBoundingClientRect(),box=menu.getBoundingClientRect();
+      menu.style.left=Math.max(4,Math.min(innerWidth-box.width-4,rect.left+rect.width/2-box.width/2))+'px';
+      if(rect.bottom+box.height+8>innerHeight && rect.top>innerHeight/2)menu.style.bottom=(innerHeight-rect.top+4)+'px';else menu.style.top=(rect.bottom+4)+'px';
+      search.focus();
+    });
+  }
+  document.addEventListener('click',event=>{
+    const save=event.target.closest?.('.mt-save');if(save)lastSave=save;
+    if(menuNode && !event.target.closest('#mt-project-menu')){const node=menuNode;closeMenu();node.finish?.({canceled:true});}
+  },true);
+  document.addEventListener('keydown',event=>{if(event.key==='Escape' && menuNode){const node=menuNode;closeMenu();node.finish?.({canceled:true});}});
   async function refreshProjects(){state.projects=null;if(state.uid){await projects();syncNativeReadProjects();}}
   function selectionChanged() {
     if(!bulk)return;
@@ -246,12 +304,22 @@ globalThis.MTWorkspace = options => {
     if(hosts.some(host=>host.querySelector('.mt-rail-item[title]')))ui('navigation').catch(()=>{});
     syncRail();return hosts.length>0;
   }
+  // An extension loaded from a folder cannot replace itself, so this only leads to the release page.
+  async function updateNotice(form) {
+    const {result}=await chrome.runtime.sendMessage({action:'update',language:MT.language}),offer=result?.offer;
+    if(!offer)return;
+    const box=element('div','alert alert-info mb-4'),head=element('div','d-flex align-items-center gap-3'),link=element('a','btn btn-primary btn-sm text-nowrap',t('kit.update.download'));
+    box.id='mt-update';link.href=offer.url;link.target='_blank';link.rel='noopener';
+    head.append(element('strong','flex-grow-1',`${t('kit.update.title')} ${offer.version}`),link);box.append(head);
+    for(const note of offer.notes){const text=element('p','mt-2 mb-0 text-sm',note.text);text.style.whiteSpace='pre-line';box.append(text);}
+    box.append(element('p','mt-2 mb-0 text-sm text-muted',t('kit.update.extension')));form.prepend(box);
+  }
   // Every choice is saved as it is made; there is no separate save step.
   async function settingsForm() {
     const {settings}=await api('settings');
-    const form=element('div','col-12 col-md-8 col-lg-6');form.append(element('h2','fs-5 fw-semibold mb-3',t('manage')));
+    const form=element('div','col-12 col-md-8 col-lg-6');form.append(element('h2','fs-5 fw-semibold mb-3',t('manage')));updateNotice(form).catch(()=>{});
     const save=(control,name,read)=>control.addEventListener('change',()=>api('saveSettings',{[name]:read()}).catch(()=>notify(t('error'),true)));
-    for(const name of ['showSkipped','showProjects']){
+    for(const name of ['showSkipped','showProjects','markOnOpen']){
       const row=element('div','form-check form-switch mb-2'),input=element('input','form-check-input'),label=element('label','form-check-label',t(name));
       input.type='checkbox';input.checked=settings[name];input.id='mt-setting-'+name;label.htmlFor=input.id;save(input,name,()=>input.checked);row.append(input,label);form.append(row);
     }

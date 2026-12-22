@@ -1,4 +1,4 @@
-importScripts('library.js','native-main.js','forums.js');
+importScripts('library.js','native-main.js','forums.js','Kit/kit-identity.js','Kit/kit-update.js');
 // Each forum keeps its own records; the first forum keeps the keys it always had.
 const accountKey = (uid, sender) => { const origin = new URL(sender.url).origin; return origin === 'https://mitmachim.top' ? uid : `${uid}@${origin}`; };
 let checkingBuild = false;
@@ -138,6 +138,9 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       },args:[message.text,message.kind],
     }).then(result=>reply({result:result[0]?.result || {ok:false}})).catch(()=>reply({result:{ok:false}}));
     return true;
+  }
+  if (message.action === 'update') {
+    KitUpdate.check({language:String(message.language || 'he').slice(0,2),announce:message.announce===true}).then(result=>reply({result})).catch(()=>reply({error:true}));return true;
   }
   if (message.action === 'devCheck') {
     checkDevelopmentBuild().then(development => reply({result:{ok:true,development}})).catch(() => reply({error:true})); return true;
