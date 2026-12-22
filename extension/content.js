@@ -1,5 +1,7 @@
 (() => {
   'use strict';
+  // The extension and the userscript may both be installed; only the first one runs.
+  if(document.documentElement.dataset.mtActive)return;document.documentElement.dataset.mtActive='true';
   const t=MT.t.bind(MT), rowSelector='[component="category/topic"][data-tid]';
   let updateAsked=false, nativeConnected=false, observedReadSignature='';
   let uid=0, rules={}, running=false, queued=false, needsContext=true, route=location.href, checkedAt=0, job=null, readinessRetries=0;

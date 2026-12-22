@@ -19,11 +19,14 @@ jobs:
           node-version: 22
       - run: npm test
       - run: npm run package
+      - run: npm run userscript
       - name: Tag matches the version
         run: test "v$(node -p "require('./extension/manifest.json').version")" = "$GITHUB_REF_NAME"
       - uses: actions/attest-build-provenance@v2
         with:
-          subject-path: artifacts/mitmachim-ext.zip
+          subject-path: |
+            artifacts/mitmachim-ext.zip
+            artifacts/mitmachim-ext.user.js
       - name: Create draft
         env:
           GH_TOKEN: ${{ github.token }}
@@ -32,4 +35,4 @@ jobs:
           extra=()
           # ארבעה מספרים: גרסת ניסיון, רק למי שהצטרף
           if [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then extra+=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" artifacts/mitmachim-ext.zip --verify-tag --draft --title "נושאים בשליטה $GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md "${extra[@]}"
+          gh release create "$GITHUB_REF_NAME" artifacts/mitmachim-ext.zip artifacts/mitmachim-ext.user.js --verify-tag --draft --title "נושאים בשליטה $GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md "${extra[@]}"
