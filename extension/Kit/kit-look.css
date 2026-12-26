@@ -6,6 +6,8 @@
   --kit-attention: #8A4500;
   --kit-error: #B42318;
   --kit-unknown: #5B5B5B;
+  --kit-over: #00000010;
+  --kit-pressed: #0000001C;
   --kit-github: #818B98;
   --kit-forum: #69B6DB;
   --kit-text: #1B1B1B;
@@ -22,6 +24,8 @@
   --kit-attention: #FFC078;
   --kit-error: #FF9999;
   --kit-unknown: #B8B8B8;
+  --kit-over: #FFFFFF14;
+  --kit-pressed: #FFFFFF24;
   --kit-github: #656C76;
   --kit-text: #F3F3F3;
   --kit-quiet: #A8ADB3;
